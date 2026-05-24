@@ -1,0 +1,41 @@
+﻿### 1. Створення Договору для існуючого клієнта
+POST http://localhost:3000/api/agreements
+Content-Type: application/json
+
+{
+  "title": "Договір на постачання обладнання №1",
+  "clientId": "ea88f4f0-f368-4c54-92e7-3caa5f706820"
+}
+
+### 2. Створення Етапу для цього договору
+POST http://localhost:3000/api/stages
+Content-Type: application/json
+
+{
+  "name": "Етап 1: Підготовка та узгодження",
+  "agreementId": "a8fa8b00-52f1-48d1-be68-09ce50aa78d5"
+}
+
+### 3. Створення Процесу в межах етапу
+POST http://localhost:3000/api/processes
+Content-Type: application/json
+
+{
+  "title": "Узгодити специфікацію з бухгалтерією",
+  "stageId": "53f01999-a7d5-4a39-8bc5-41807a9e259b",
+  "assigneeId": "user_777"
+}
+
+### 4. РЕЄСТРАЦІЯ ПОДІЇ
+POST http://localhost:3000/api/events
+Content-Type: application/json
+
+{
+  "processId": "87a08b31-a1d2-48fc-b7db-6015b553eadf",
+  "eventType": "STATUS_CHANGED",
+  "payload": {
+    "oldStatus": "NEW",
+    "newStatus": "IN_PROGRESS",
+    "comment": "Взято в роботу, чекаю відповіді від бухгалтера."
+  }
+}

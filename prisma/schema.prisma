@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Client {
+  id           String      @id @default(uuid())
+  name         String
+  edrpou       String?
+  contactInfo  String?
+  agreements   Agreement[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Agreement {
+  id         String   @id @default(uuid())
+  title      String
+  startDate  DateTime?
+  endDate    DateTime?
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id])
+  stages     Stage[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Stage {
+  id           String    @id @default(uuid())
+  name         String
+  agreementId  String
+  agreement    Agreement @relation(fields: [agreementId], references: [id])
+  processes    Process[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Process {
+  id          String     @id @default(uuid())
+  title       String
+  assigneeId  String?
+  stageId     String
+  stage       Stage      @relation(fields: [stageId], references: [id])
+  eventLogs   EventLog[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model EventLog {
+  id          String   @id @default(uuid())
+  processId   String
+  process     Process  @relation(fields: [processId], references: [id])
+  eventType   String   
+  payload     Json     
+  createdAt   DateTime @default(now())
+}
