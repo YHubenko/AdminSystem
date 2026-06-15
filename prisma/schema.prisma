@@ -1,60 +1,83 @@
-generator client {
-  provider = "prisma-client-js"
-}
-
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==========================================
+// ДОВІДНИКИ (Допоміжні сутності)
+// ==========================================
+
+model Employee {
+  id        String    @id @default(uuid())
+  name      String    // Ім'я співробітника (виконавця)
+  position  String?   // Посада (напр. "Генеральний секретар", "Інженер")
+  processes Process[] // Задачі, призначені на цього працівника
+  createdAt DateTime  @default(now())
+}
+
+// ==========================================
+// ГОЛОВНА 5-РІВНЕВА ІЄРАРХІЯ БІЗНЕС-ПРОЦЕСІВ
+// ==========================================
+
+// Рівень 1: КЛІЄНТ
 model Client {
-  id           String      @id @default(uuid())
-  name         String
-  edrpou       String?
-  contactInfo  String?
-  agreements   Agreement[]
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id          String      @id @default(uuid())
+  name        String      // Назва компанії-контрагента
+  email       String?
+  phone       String?
+  agreements  Agreement[] // Один клієнт може мати кілька договорів
+  createdAt   DateTime    @default(now())
 }
 
+// Рівень 2: ДОГОВІР
 model Agreement {
-  id         String   @id @default(uuid())
-  title      String
-  startDate  DateTime?
-  endDate    DateTime?
-  clientId   String
-  client     Client   @relation(fields: [clientId], references: [id])
-  stages     Stage[]
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id          String    @id @default(uuid())
+  title       String    // Назва договору (напр. "Впровадження ERP")
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  stages      Stage[]   // Договір розбивається на етапи
+  createdAt   DateTime  @default(now())
+  executedAt  DateTime? // Дата закриття всього договору (коли всі етапи DONE)
+  endDate     DateTime? // Використовуємо для м'якого видалення (Архіву) договору
 }
 
+// Рівень 3: ЕТАП ДОГОВОРУ
 model Stage {
-  id           String    @id @default(uuid())
-  name         String
-  agreementId  String
-  agreement    Agreement @relation(fields: [agreementId], references: [id])
-  processes    Process[]
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id          String    @id @default(uuid())
+  name        String    // Назва етапу (напр. "Облік матеріальних цінностей")
+  agreementId String
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  processes   Process[] // Етап містить певні бізнес-процеси
+  createdAt   DateTime  @default(now())
+  executedAt  DateTime? // Дата виконання всього етапу
 }
 
+// Рівень 4: БІЗНЕС-ПРОЦЕС (ЗАДАЧА)
 model Process {
-  id          String     @id @default(uuid())
-  title       String
-  assigneeId  String?
+  id          String    @id @default(uuid())
+  title       String    // Назва процесу (напр. "Підготовка залишків МЦ по складах")
   stageId     String
-  stage       Stage      @relation(fields: [stageId], references: [id])
-  eventLogs   EventLog[]
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  stage       Stage     @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  assigneeId  String?
+  assignee    Employee? @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  events      Event[]   // Процес містить події (первинні документи)
+  status      String    @default("CREATED") // CREATED, IN_PROGRESS, DONE
+  createdAt   DateTime  @default(now())
+  executedAt  DateTime? // Дата фактичного завершення задачі (коли остання подія DONE)
 }
 
-model EventLog {
-  id          String   @id @default(uuid())
+// Рівень 5: ПОДІЯ (ПЕРВИННИЙ ДОКУМЕНТ)
+model Event {
+  id          String    @id @default(uuid())
   processId   String
-  process     Process  @relation(fields: [processId], references: [id])
-  eventType   String   
-  payload     Json     
-  createdAt   DateTime @default(now())
+  process     Process   @relation(fields: [processId], references: [id], onDelete: Cascade)
+  eventType   String    // Тип документа / події (напр. CREATED, INFO, IN_PROGRESS, DONE)
+  comment     String    // Зміст події, коментар, фіксація дії
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  executedAt  DateTime? // Головне поле: дата проведення первинного документа (ЗАМОРОЗКА)
 }
